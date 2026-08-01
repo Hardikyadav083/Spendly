@@ -20,7 +20,10 @@
         </p>
         <div class="hero-actions">
             <a href="{{ url_for('register') }}" class="btn-primary">Create free account</a>
-            <a href="#" class="btn-primary">See how it works</a>
+            <button type="button" class="btn-primary" id="how-it-works-trigger"
+                    aria-haspopup="dialog" aria-controls="how-it-works-modal">
+                See how it works
+            </button>
         </div>
     </div>
     <div class="hero-visual">
@@ -99,4 +102,68 @@
     </div>
 </section>
 
+<div class="modal-overlay" id="how-it-works-modal" role="dialog" aria-modal="true"
+     aria-labelledby="how-it-works-title" hidden>
+    <div class="modal" role="document">
+        <button type="button" class="modal-close" id="how-it-works-close"
+                aria-label="Close video">
+            <span aria-hidden="true">×</span>
+        </button>
+        <h2 class="modal-title" id="how-it-works-title">See how Spendly works</h2>
+        <div class="modal-video">
+            <iframe id="how-it-works-iframe"
+                    data-src="https://www.youtube.com/embed/dQw4w9WgXcQ"
+                    title="Spendly product demo"
+                    frameborder="0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowfullscreen></iframe>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    const trigger = document.getElementById('how-it-works-trigger');
+    const modal = document.getElementById('how-it-works-modal');
+    const closeBtn = document.getElementById('how-it-works-close');
+    const iframe = document.getElementById('how-it-works-iframe');
+
+    if (!trigger || !modal || !closeBtn || !iframe) return;
+
+    function openModal() {
+        // Only set src on first open so subsequent opens replay fresh.
+        if (!iframe.src) {
+            iframe.src = iframe.dataset.src;
+        }
+        modal.hidden = false;
+        document.body.style.overflow = 'hidden';
+        trigger.setAttribute('aria-expanded', 'true');
+        closeBtn.focus();
+    }
+
+    function closeModal() {
+        modal.hidden = true;
+        document.body.style.overflow = '';
+        trigger.setAttribute('aria-expanded', 'false');
+        // Unload the iframe so audio/video stops playing in the background.
+        iframe.src = '';
+        trigger.focus();
+    }
+
+    trigger.addEventListener('click', openModal);
+    closeBtn.addEventListener('click', closeModal);
+
+    // Click on the backdrop (but not the modal content) closes it.
+    modal.addEventListener('click', function (e) {
+        if (e.target === modal) closeModal();
+    });
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !modal.hidden) closeModal();
+    });
+})();
+</script>
 {% endblock %}
