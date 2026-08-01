@@ -1,6 +1,18 @@
 from flask import Flask, render_template
 
+from database.db import get_db, init_db, seed_db
+
 app = Flask(__name__)
+
+
+# ------------------------------------------------------------------ #
+# Database setup — runs once on startup, before the server accepts    #
+# requests. init_db is idempotent; seed_db short-circuits if data     #
+# already exists, so repeated launches never duplicate seed data.     #
+# ------------------------------------------------------------------ #
+with app.app_context():
+    init_db()
+    seed_db()
 
 
 # ------------------------------------------------------------------ #
