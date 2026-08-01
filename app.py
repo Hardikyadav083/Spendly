@@ -1,6 +1,18 @@
 from flask import Flask, render_template
 
+from database.db import get_db, init_db, seed_db
+
 app = Flask(__name__)
+
+
+# ------------------------------------------------------------------ #
+# Database setup — runs once on startup, before the server accepts    #
+# requests. init_db is idempotent; seed_db short-circuits if data     #
+# already exists, so repeated launches never duplicate seed data.     #
+# ------------------------------------------------------------------ #
+with app.app_context():
+    init_db()
+    seed_db()
 
 
 # ------------------------------------------------------------------ #
@@ -20,6 +32,16 @@ def register():
 @app.route("/login")
 def login():
     return render_template("login.html")
+
+
+@app.route("/terms")
+def terms():
+    return render_template("terms.html")
+
+
+@app.route("/privacy")
+def privacy():
+    return render_template("privacy.html")
 
 
 # ------------------------------------------------------------------ #
