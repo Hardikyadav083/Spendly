@@ -33,6 +33,10 @@ def landing():
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
+    # Already signed in → bounce to dashboard rather than creating another account.
+    if session.get("user_id"):
+        return redirect(url_for("dashboard"))
+
     error = None
     if request.method == "POST":
         name = request.form.get("name", "").strip()
@@ -71,6 +75,10 @@ def register():
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    # Already signed in → bounce to dashboard rather than re-prompting.
+    if session.get("user_id"):
+        return redirect(url_for("dashboard"))
+
     error = None
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()

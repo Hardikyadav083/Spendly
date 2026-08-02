@@ -195,3 +195,87 @@ def test_navbar_logged_in_shows_user_and_logout_link(client):
     # Logged-out links should NOT be present (exact-match anchor tags).
     assert b">Sign in<" not in resp.data
     assert b">Get started<" not in resp.data
+
+
+# -- Auth guards on /login and /register --------------------------------------
+
+
+def _login(client, email="logintest@example.com", password="supersecret"):
+    """Helper: register (no-op if exists) then sign in, leaving session active."""
+    _register(client, email=email, password=password)
+    client.post(
+        "/login",
+        data={"email": email, "password": password},
+        follow_redirects=False,
+    )
+
+
+def test_login_redirects_to_dashboard_when_logged_in(client):
+    """Signed-in user hitting GET /login is bounced to /dashboard."""
+    _login(client, email="loggedin-login@example.com")
+
+    resp = client.get("/login", follow_redirects=False)
+    assert resp.status_code == 302
+    assert "/dashboard" in resp.location
+
+
+def test_register_redirects_to_dashboard_when_logged_in(client):
+    """Signed-in user hitting GET /register is bounced to /dashboard."""
+    _login(client, email="loggedin-register@example.com")
+
+    resp = client.get("/register", follow_redirects=False)
+    assert resp.status_code == 302
+    assert "/dashboard" in resp.location
+
+
+def test_post_login_when_logged_in_does_not_change_session(client):
+    """Signed-in user posting to /login is bounced, session is not rewritten.
+
+    Set up: user A is logged in. We POST credentials for a different user B
+    to /login. Expected: 302 to /dashboard without touching session.user_id.
+    Following GET /dashboard should still show user A's name, not user B's.
+    """
+    _register(client, name="Alice", email="alice@example.com", password="supersecret")
+    _register(client, name="Bob", email="bob@example.com", password="supersecret")
+    client.post(
+        "/login",
+        data={"email": "alice@example.com", "password": "supersecret"},
+        follow_redirects=False,
+    )
+
+    # While signed in as Alice, try to log in as Bob.
+    resp = client.post(
+        "/login",
+        data={"email": "bob@example.com", "password": "supersecret"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 302
+    assert "/dashboard" in resp.location
+
+    # Session should still belong to Alice (not Bob).
+    dash = client.get("/dashboard")
+    assert b"Alice" in dash.data
+    assert b"Bob" not in dash.data
+
+
+def test_post_register_when_logged_in_does_not_create_user(client, app):
+    """Signed-in user posting to /register is bounced, no new row inserted."""
+    _login(client, email="dup-register@example.com")
+    email = "ghost-register@example.com"
+
+    resp = client.post(
+        "/register",
+        data={"name": "Ghost User", "email": email, "password": "supersecret"},
+        follow_redirects=False,
+    )
+    assert resp.status_code == 302
+    assert "/dashboard" in resp.location
+
+    with app.app_context():
+        from database.db import get_db
+        conn = get_db()
+        row = conn.execute(
+            "SELECT id FROM users WHERE email = ?", (email,)
+        ).fetchone()
+        conn.close()
+        assert row is None, "POST /register while logged in must not insert a user row"
