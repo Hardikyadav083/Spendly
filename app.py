@@ -1,4 +1,8 @@
-from flask import Flask, render_template
+import re
+import sqlite3
+
+from flask import Flask, redirect, render_template, request, url_for
+from werkzeug.security import generate_password_hash
 
 from database.db import get_db, init_db, seed_db
 
@@ -24,9 +28,42 @@ def landing():
     return render_template("landing.html")
 
 
-@app.route("/register")
+@app.route("/register", methods=["GET", "POST"])
 def register():
-    return render_template("register.html")
+    error = None
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        password = request.form.get("password", "")
+
+        # --- Validation (spec §11) ---
+        if not name:
+            error = "Please enter your name."
+        elif len(name) > 80:
+            error = "Name must be 80 characters or fewer."
+        elif not email:
+            error = "Please enter your email address."
+        elif not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+            error = "Please enter a valid email address."
+        elif len(password) < 8:
+            error = "Password must be at least 8 characters."
+
+        if not error:
+            conn = get_db()
+            try:
+                conn.execute(
+                    "INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)",
+                    (name, email, generate_password_hash(password)),
+                )
+                conn.commit()
+            except sqlite3.IntegrityError:
+                error = "An account with that email already exists."
+            finally:
+                conn.close()
+            if not error:
+                return redirect(url_for("login"))
+
+    return render_template("register.html", error=error)
 
 
 @app.route("/login")
