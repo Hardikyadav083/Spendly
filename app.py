@@ -5,6 +5,12 @@ from flask import Flask, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from database.db import get_db, init_db, seed_db
+from database.queries import (
+    get_category_breakdown,
+    get_recent_transactions,
+    get_summary_stats,
+    get_user_by_id,
+)
 
 app = Flask(__name__)
 # Required for session cookies. Hardcoded for the learning scaffold; a future
@@ -132,7 +138,40 @@ def logout():
 
 @app.route("/profile")
 def profile():
-    return "Profile page — coming in Step 4"
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    user_id = session["user_id"]
+
+    # ----- User info from the signed-in user's row -----------------------
+    # Spec 05: backed by get_user_by_id (database/queries.py). Avatar
+    # initial is a view-layer concern, computed here from the name.
+    user_row = get_user_by_id(user_id)
+    if user_row is None:
+        # User row vanished (e.g. deleted in another session) — bounce to login.
+        session.clear()
+        return redirect(url_for("login"))
+
+    display_name = user_row["name"] or "Spendly user"
+    user_info = {
+        "name": display_name,
+        "email": user_row["email"],
+        "member_since": user_row["member_since"],
+        "avatar_initial": (display_name.strip()[:1] or "S").upper(),
+    }
+
+    # ----- Live data from the database (Spec 05) -------------------------
+    summary = get_summary_stats(user_id)
+    transactions = get_recent_transactions(user_id, limit=10)
+    category_breakdown = get_category_breakdown(user_id)
+
+    return render_template(
+        "profile.html",
+        user_info=user_info,
+        summary=summary,
+        transactions=transactions,
+        category_breakdown=category_breakdown,
+    )
 
 
 @app.route("/expenses/add")
