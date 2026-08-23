@@ -22,12 +22,34 @@
             </div>
         </div>
 
-        <!-- Section 2: Summary stats -->
+        <!-- Section 2: Date filter bar (Spec 06) -->
+        {% if filter_error %}
+        <div class="filter-error">{{ filter_error }}</div>
+        {% endif %}
+        <div class="filter-bar">
+            <div class="filter-pills">
+                <a href="{{ url_for('profile') }}" class="filter-pill {% if not date_from and not date_to %}active{% endif %}">All Time</a>
+                <a href="{{ url_for('profile', date_from=presets.thismonth.date_from, date_to=presets.thismonth.date_to) }}" class="filter-pill {% if active_preset == 'thismonth' %}active{% endif %}">This Month</a>
+                <a href="{{ url_for('profile', date_from=presets.last3months.date_from, date_to=presets.last3months.date_to) }}" class="filter-pill {% if active_preset == 'last3months' %}active{% endif %}">Last 3 Months</a>
+                <a href="{{ url_for('profile', date_from=presets.last6months.date_from, date_to=presets.last6months.date_to) }}" class="filter-pill {% if active_preset == 'last6months' %}active{% endif %}">Last 6 Months</a>
+            </div>
+            <form method="get" action="{{ url_for('profile') }}" class="filter-custom">
+                <input type="date" name="date_from" value="{{ date_from or '' }}" class="filter-date-input" placeholder="Start">
+                <span class="filter-date-separator">to</span>
+                <input type="date" name="date_to" value="{{ date_to or '' }}" class="filter-date-input" placeholder="End">
+                <button type="submit" class="filter-apply-btn">Apply</button>
+                {% if date_from or date_to %}
+                <a href="{{ url_for('profile') }}" class="filter-clear-btn">Clear</a>
+                {% endif %}
+            </form>
+        </div>
+
+        <!-- Section 3: Summary stats -->
         <div class="profile-stats">
             <div class="profile-stat">
                 <span class="profile-stat-label">Total spent</span>
                 <span class="profile-stat-value">₹{{ summary.total_spent }}</span>
-                <span class="profile-stat-delta profile-stat-delta-mute">across all time</span>
+                <span class="profile-stat-delta profile-stat-delta-mute">{% if active_preset == 'all' %}across all time{% elif active_preset == 'thismonth' %}this month{% elif active_preset == 'last3months' %}last 3 months{% elif active_preset == 'last6months' %}last 6 months{% elif active_preset == 'custom' %}in selected range{% endif %}</span>
             </div>
             <div class="profile-stat">
                 <span class="profile-stat-label">Transactions</span>

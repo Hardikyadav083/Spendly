@@ -100,19 +100,30 @@ def get_user_by_id(user_id):
         conn.close()
 
 
-def get_summary_stats(user_id):
+def get_summary_stats(user_id, date_from=None, date_to=None):
     """Return total_spent, transaction_count, top_category for a user.
 
     Empty-state: a user with no expenses gets
         {"total_spent": "0.00", "transaction_count": 0, "top_category": "—"}
     Top category is the single category with the highest SUM(amount).
+
+    When date_from and date_to are both provided, filters to expenses within
+    that inclusive date range.
     """
     conn = get_db()
     try:
+        # Build WHERE clause with optional date filter
+        base_where = "WHERE user_id = ?"
+        params = [user_id]
+
+        if date_from and date_to:
+            base_where += " AND date BETWEEN ? AND ?"
+            params.extend([date_from, date_to])
+
         total_row = conn.execute(
-            "SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS cnt "
-            "FROM expenses WHERE user_id = ?",
-            (user_id,),
+            f"SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS cnt "
+            f"FROM expenses {base_where}",
+            params,
         ).fetchone()
 
         if total_row["cnt"] == 0:
@@ -123,10 +134,10 @@ def get_summary_stats(user_id):
             }
 
         top_row = conn.execute(
-            "SELECT category, SUM(amount) AS cat_total "
-            "FROM expenses WHERE user_id = ? "
-            "GROUP BY category ORDER BY cat_total DESC, category ASC LIMIT 1",
-            (user_id,),
+            f"SELECT category, SUM(amount) AS cat_total "
+            f"FROM expenses {base_where} "
+            f"GROUP BY category ORDER BY cat_total DESC, category ASC LIMIT 1",
+            params,
         ).fetchone()
 
         return {
@@ -138,18 +149,28 @@ def get_summary_stats(user_id):
         conn.close()
 
 
-def get_recent_transactions(user_id, limit=10):
+def get_recent_transactions(user_id, limit=10, date_from=None, date_to=None):
     """Return up to `limit` most-recent transactions for a user, newest first.
 
     Each dict: {date, description, category, amount}. Empty-state: [].
+    When date_from and date_to are both provided, filters to expenses within
+    that inclusive date range.
     """
     conn = get_db()
     try:
+        # Build WHERE clause with optional date filter
+        base_where = "WHERE user_id = ?"
+        params = [user_id]
+
+        if date_from and date_to:
+            base_where += " AND date BETWEEN ? AND ?"
+            params.extend([date_from, date_to])
+
         rows = conn.execute(
-            "SELECT date, description, category, amount "
-            "FROM expenses WHERE user_id = ? "
-            "ORDER BY date DESC, id DESC LIMIT ?",
-            (user_id, limit),
+            f"SELECT date, description, category, amount "
+            f"FROM expenses {base_where} "
+            f"ORDER BY date DESC, id DESC LIMIT ?",
+            params + [limit],
         ).fetchall()
         return [
             {
@@ -165,7 +186,7 @@ def get_recent_transactions(user_id, limit=10):
         conn.close()
 
 
-def get_category_breakdown(user_id):
+def get_category_breakdown(user_id, date_from=None, date_to=None):
     """Return per-category totals ordered by amount desc; pct integers sum to 100.
 
     Empty-state: a user with no expenses gets []. Categories that exist in
@@ -175,14 +196,25 @@ def get_category_breakdown(user_id):
 
     Pct rounding rule (spec): integer rounding, with the largest category
     absorbing any rounding remainder so the values sum to exactly 100.
+
+    When date_from and date_to are both provided, filters to expenses within
+    that inclusive date range.
     """
     conn = get_db()
     try:
+        # Build WHERE clause with optional date filter
+        base_where = "WHERE user_id = ?"
+        params = [user_id]
+
+        if date_from and date_to:
+            base_where += " AND date BETWEEN ? AND ?"
+            params.extend([date_from, date_to])
+
         rows = conn.execute(
-            "SELECT category, SUM(amount) AS cat_total "
-            "FROM expenses WHERE user_id = ? "
-            "GROUP BY category ORDER BY cat_total DESC",
-            (user_id,),
+            f"SELECT category, SUM(amount) AS cat_total "
+            f"FROM expenses {base_where} "
+            f"GROUP BY category ORDER BY cat_total DESC",
+            params,
         ).fetchall()
 
         if not rows:
